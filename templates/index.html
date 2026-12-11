@@ -1,0 +1,356 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ClearVoice AI</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+            text-align: center;
+        }
+
+        header {
+            padding: 25px;
+            background: #17243a;
+        }
+
+        h1 {
+            color: #55d6be;
+            font-size: 32px;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: 35px auto;
+            padding: 25px;
+        }
+
+        .card {
+            background: #1c2b42;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 15px;
+        }
+
+        h2, h3 {
+            color: #55d6be;
+        }
+
+        button {
+            padding: 13px 20px;
+            margin: 8px;
+            border: none;
+            border-radius: 8px;
+            background: #55d6be;
+            color: #101827;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #35bda5;
+        }
+
+        input {
+            margin: 15px;
+            max-width: 100%;
+        }
+
+        audio {
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        #status, #uploadStatus {
+            color: #55d6be;
+            margin-top: 15px;
+        }
+
+        a {
+            color: #55d6be;
+        }
+
+        footer {
+            padding: 20px;
+            color: #aaa;
+        }
+
+        @media(max-width: 600px) {
+            .container {
+                margin: 15px;
+                padding: 10px;
+            }
+
+            .card {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>ClearVoice AI</h1>
+    <p>AI Powered Noise Cancellation</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Make Your Voice Clear</h2>
+        <p>Reduce background noise and improve audio clarity.</p>
+    </div>
+
+    <div class="card">
+
+        <h3>Live Noise Cancellation</h3>
+
+        <p>Enable microphone noise suppression.</p>
+
+        <button onclick="startMicrophone()">
+            Start Microphone
+        </button>
+
+        <button onclick="stopMicrophone()">
+            Stop Microphone
+        </button>
+
+        <p id="status">Microphone is not started.</p>
+
+    </div>
+
+    <div class="card">
+
+        <h3>Audio Recording</h3>
+
+        <button onclick="startRecording()">
+            Start Recording
+        </button>
+
+        <button onclick="stopRecording()">
+            Stop Recording
+        </button>
+
+        <audio id="audioPlayback" controls></audio>
+
+        <br><br>
+
+        <a id="downloadLink" download="recording.webm">
+            Download Recording
+        </a>
+
+    </div>
+
+    <div class="card">
+
+        <h3>Upload Audio File</h3>
+
+        <p>Select an audio file from your device.</p>
+
+        <input
+            type="file"
+            id="audioFile"
+            accept="audio/*"
+        >
+
+        <br>
+
+        <button onclick="uploadAudio()">
+            Upload Audio
+        </button>
+
+        <p id="uploadStatus"></p>
+
+    </div>
+
+</div>
+
+<footer>
+    <p>ClearVoice AI | Smart Audio Technology</p>
+</footer>
+
+<script>
+
+let audioStream = null;
+let mediaRecorder = null;
+let audioChunks = [];
+
+async function getMicrophone() {
+
+    if (!audioStream) {
+
+        audioStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                noiseSuppression: true,
+                echoCancellation: true,
+                autoGainControl: true
+            }
+        });
+
+    }
+
+    return audioStream;
+}
+
+
+async function startMicrophone() {
+
+    try {
+
+        await getMicrophone();
+
+        document.getElementById("status").innerText =
+            "Microphone started successfully!";
+
+    } catch (error) {
+
+        document.getElementById("status").innerText =
+            "Microphone error: " + error.message;
+
+    }
+
+}
+
+
+function stopMicrophone() {
+
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+    }
+
+    if (audioStream) {
+
+        audioStream.getTracks().forEach(track => track.stop());
+
+        audioStream = null;
+
+    }
+
+    document.getElementById("status").innerText =
+        "Microphone stopped.";
+
+}
+
+
+async function startRecording() {
+
+    try {
+
+        const stream = await getMicrophone();
+
+        audioChunks = [];
+
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = function(event) {
+
+            if (event.data.size > 0) {
+                audioChunks.push(event.data);
+            }
+
+        };
+
+
+        mediaRecorder.onstop = function() {
+
+            const audioBlob = new Blob(audioChunks, {
+                type: mediaRecorder.mimeType
+            });
+
+            const audioURL = URL.createObjectURL(audioBlob);
+
+            document.getElementById("audioPlayback").src = audioURL;
+
+            const downloadLink =
+                document.getElementById("downloadLink");
+
+            downloadLink.href = audioURL;
+
+        };
+
+
+        mediaRecorder.start();
+
+        document.getElementById("status").innerText =
+            "Recording started...";
+
+    } catch (error) {
+
+        document.getElementById("status").innerText =
+            "Recording error: " + error.message;
+
+    }
+
+}
+
+
+function stopRecording() {
+
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+
+        mediaRecorder.stop();
+
+        document.getElementById("status").innerText =
+            "Recording completed!";
+
+    }
+
+}
+
+
+async function uploadAudio() {
+
+    const fileInput = document.getElementById("audioFile");
+
+    const status = document.getElementById("uploadStatus");
+
+    if (!fileInput.files.length) {
+
+        status.innerText = "Please select an audio file.";
+
+        return;
+
+    }
+
+    const formData = new FormData();
+
+    formData.append("audio", fileInput.files[0]);
+
+    status.innerText = "Uploading audio...";
+
+    try {
+
+        const response = await fetch("/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        status.innerText = result.message;
+
+    } catch (error) {
+
+        status.innerText = "Upload failed: " + error.message;
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
